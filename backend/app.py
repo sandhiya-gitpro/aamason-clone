@@ -111,13 +111,18 @@ def register():
         return err("Please enter a valid email address.", 400)
     if not isinstance(pw, str) or len(pw) < 8 or not re.search(r"[A-Za-z]", pw) or not re.search(r"\d", pw):
         return err("Password must be at least 8 characters and contain a letter and a number.", 400)
-    db = get_db()
-    if db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+    if users_col.find_one({"email": email}):
         return err("An account with this email already exists.", 409)
-    cur = db.execute("INSERT INTO users(name,email,password_hash) VALUES(?,?,?)",
-                     (name, email, generate_password_hash(pw)))
-    db.commit()
-    return jsonify(message="Registration successful.", user={"id": cur.lastrowid, "name": name, "email": email}), 201
+
+    uid = next_id("users")
+    users_col.insert_one({
+        "id": uid,
+        "name": name,
+        "email": email,
+        "password_hash": generate_password_hash(pw),
+        "created_at": datetime.now(timezone.utc),
+    })
+    return jsonify(message="Registration successful.", user={"id": uid, "name": name, "email": email}), 201
 
 
 @app.post("/api/login")
